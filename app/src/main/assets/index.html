@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>JOBAYER PLAYER</title>
+<style>
+:root{--c:#00e5ff;--p:#b026ff;--bg:#05050a;--card:#10101c}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:radial-gradient(circle at 50% -10%,#1a0933,var(--bg) 60%);color:#fff;font-family:system-ui,sans-serif;min-height:100vh;padding:12px}
+h1{margin:4px 0 2px;text-align:center;font-size:24px;letter-spacing:3px;background:linear-gradient(90deg,var(--c),var(--p));-webkit-background-clip:text;color:transparent;text-shadow:0 0 20px #b026ff55}
+.sub{text-align:center;font-size:12px;color:#8aa;margin-bottom:12px}
+.stats{display:flex;gap:8px;margin-bottom:12px}
+.stat{flex:1;background:var(--card);border:1px solid #00e5ff33;border-radius:12px;padding:8px;text-align:center;box-shadow:0 0 12px #00e5ff11}
+.stat b{display:block;font-size:18px;color:var(--c)}
+.stat span{font-size:11px;color:#89a}
+#box{position:relative;background:#000;border-radius:14px;overflow:hidden;border:1px solid var(--p);box-shadow:0 0 22px #b026ff55;animation:glow 3s infinite alternate}
+@keyframes glow{to{box-shadow:0 0 28px #00e5ff66;border-color:var(--c)}}
+video{width:100%;max-height:60vh;display:block;background:#000}
+#box.fs{position:fixed;inset:0;z-index:9;border-radius:0;border:0}
+#box.fs video{width:100%;height:100%;max-height:none}
+.ctl{padding:10px;background:linear-gradient(#0b0b16,#05050a)}
+#box.fs .ctl{position:absolute;bottom:0;left:0;right:0;background:#000b}
+.row{display:flex;align-items:center;gap:8px}
+.time{font-size:12px;color:var(--c);min-width:42px;text-align:center}
+input[type=range]{flex:1;accent-color:var(--c);height:24px}
+.btns{display:flex;justify-content:center;gap:8px;margin-top:8px;flex-wrap:wrap}
+button,.pick{background:linear-gradient(135deg,#0c2a33,#2a0c40);color:#fff;border:1px solid var(--c);border-radius:12px;padding:10px 14px;font-size:15px;box-shadow:0 0 10px #00e5ff33;transition:.15s}
+button:active,.pick:active{transform:scale(.92);box-shadow:0 0 18px var(--p)}
+.big{background:linear-gradient(135deg,var(--c),var(--p));color:#000;font-weight:700;border:0;padding:10px 22px}
+.pick{display:block;text-align:center;margin:12px 0;border-color:var(--p)}
+#pl{list-style:none;margin:0;padding:0}
+#pl li{background:var(--card);border:1px solid #ffffff14;border-radius:10px;padding:10px;margin-bottom:6px;font-size:14px;display:flex;justify-content:space-between;gap:8px}
+#pl li.on{border-color:var(--c);box-shadow:0 0 10px #00e5ff55;color:var(--c)}
+#pl li small{color:#789}
+h3{color:var(--p);margin:14px 0 8px;font-size:15px}
+body.pip{padding:0;background:#000}
+body.pip>:not(#box){display:none}
+body.pip .ctl{display:none}
+body.pip #box{border:0;border-radius:0}
+body.pip video{max-height:none;height:100vh}
+</style>
+</head>
+<body>
+<h1>JOBAYER PLAYER</h1>
+<div class="sub">Gaming Style Floating Player v1.0</div>
+
+<div class="stats">
+  <div class="stat"><b id="sCount">0</b><span>VIDEOS</span></div>
+  <div class="stat"><b id="sNow">-</b><span>NOW PLAYING</span></div>
+</div>
+
+<div id="box">
+  <video id="v" playsinline></video>
+  <div class="ctl">
+    <div class="row">
+      <span class="time" id="tCur">0:00</span>
+      <input type="range" id="seek" min="0" max="1000" value="0">
+      <span class="time" id="tDur">0:00</span>
+    </div>
+    <div class="btns">
+      <button id="bPrev">⏮</button>
+      <button id="bBack">⏪10</button>
+      <button class="big" id="bPlay">▶</button>
+      <button id="bFwd">10⏩</button>
+      <button id="bNext">⏭</button>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <span>🔊</span>
+      <input type="range" id="vol" min="0" max="1" step="0.05" value="1">
+    </div>
+    <div class="btns">
+      <button id="bFloat">🪟 Float</button>
+      <button id="bPip">📺 PiP</button>
+      <button id="bFull">⛶ Full</button>
+    </div>
+  </div>
+</div>
+
+<label class="pick">📁 ভিডিও বাছাই করুন
+  <input type="file" id="file" accept="video/*" multiple hidden>
+</label>
+
+<h3>PLAYLIST</h3>
+<ul id="pl"></ul>
+
+<script>
+const $ = id => document.getElementById(id);
+const v = $('v');
+let list = [], cur = -1;
+
+function fmt(s){
+  s = Math.floor(s || 0);
+  const m = Math.floor(s / 60), x = s % 60;
+  return m + ':' + (x < 10 ? '0' : '') + x;
+}
+
+$('file').addEventListener('change', e => {
+  const files = Array.from(e.target.files);
+  if (!files.length) return;
+  let uris = [];
+  try { uris = JSON.parse(Android.lastPicked()); } catch (x) {}
+  files.forEach((f, i) => {
+    list.push({ name: f.name, url: URL.createObjectURL(f), uri: uris[i] || '' });
+  });
+  render();
+  if (cur < 0) play(list.length - files.length);
+  e.target.value = '';
+});
+
+function render(){
+  $('sCount').textContent = list.length;
+  $('pl').innerHTML = '';
+  list.forEach((it, i) => {
+    const li = document.createElement('li');
+    li.className = i === cur ? 'on' : '';
+    li.innerHTML = '<span>' + (i + 1) + '. ' + it.name.replace(/</g, '&lt;') + '</span>';
+    li.onclick = () => play(i);
+    $('pl').appendChild(li);
+  });
+  $('sNow').textContent = cur >= 0 ? (cur + 1) + '/' + list.length : '-';
+}
+
+function play(i){
+  if (i < 0 || i >= list.length) return;
+  cur = i;
+  v.src = list[i].url;
+  v.play();
+  render();
+}
+
+$('bPlay').onclick = () => v.paused ? v.play() : v.pause();
+$('bBack').onclick = () => v.currentTime = Math.max(0, v.currentTime - 10);
+$('bFwd').onclick = () => v.currentTime = Math.min(v.duration || 0, v.currentTime + 10);
+$('bNext').onclick = () => play(cur + 1);
+$('bPrev').onclick = () => play(cur - 1);
+v.onended = () => play(cur + 1);
+
+v.onplay = () => { $('bPlay').textContent = '⏸'; Android.setPipAuto(true); };
+v.onpause = () => { $('bPlay').textContent = '▶'; };
+v.ontimeupdate = () => {
+  $('tCur').textContent = fmt(v.currentTime);
+  $('tDur').textContent = fmt(v.duration);
+  if (v.duration) $('seek').value = (v.currentTime / v.duration) * 1000;
+};
+$('seek').oninput = e => { if (v.duration) v.currentTime = (e.target.value / 1000) * v.duration; };
+$('vol').oninput = e => v.volume = e.target.value;
+
+$('bFull').onclick = () => {
+  const b = $('box');
+  b.classList.toggle('fs');
+  $('bFull').textContent = b.classList.contains('fs') ? '✕ Exit' : '⛶ Full';
+};
+
+$('bPip').onclick = () => {
+  if (cur < 0) return alert('আগে ভিডিও বাছাই করুন');
+  Android.enterPip();
+};
+
+$('bFloat').onclick = () => {
+  if (cur < 0) return alert('আগে ভিডিও বাছাই করুন');
+  const it = list[cur];
+  if (!it.uri) return alert('এই ভিডিওর ঠিকানা পাওয়া যায়নি, আবার বাছাই করুন');
+  const pos = Math.floor(v.currentTime * 1000);
+  v.pause();
+  Android.startFloat(it.uri, pos);
+};
+
+function onPip(on){
+  document.body.classList.toggle('pip', on);
+  if (on) v.play();
+}
+</script>
+</body>
+  </html>
